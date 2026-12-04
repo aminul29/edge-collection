@@ -1134,6 +1134,83 @@ async function moveItemToCollection(itemId, targetCollectionId) {
   });
 }
 
+const WHATS_NEW_RELEASE = {
+  version: '1.2.2',
+  subtitle: 'Here is what improved since version 1.1.5:',
+  items: [
+    {
+      icon: 'drag',
+      title: 'Smoother Drag & Drop',
+      description: 'Reordering collections and tabs now shows clear drop indicators without snapbacks or accidental clicks.'
+    },
+    {
+      icon: 'sync',
+      title: 'Smarter Cloud Sync',
+      description: 'Resolved reordering conflicts and clock-skew snapbacks so your layout stays consistent across devices.'
+    },
+    {
+      icon: 'pulse',
+      title: 'Polished Sync Indicator',
+      description: 'Replaced the rotating cloud icon with a clean, subtle pulsing animation while syncing.'
+    }
+  ]
+};
+
+const WHATS_NEW_ICON_PATHS = {
+  drag: 'M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0-6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm6 4c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  sync: 'M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z',
+  pulse: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3z'
+};
+
+function renderWhatsNewModal(release) {
+  const badge = document.getElementById('whats-new-version-badge');
+  const subtitle = document.getElementById('whats-new-subtitle');
+  const list = document.getElementById('whats-new-list');
+  if (!list) return;
+
+  if (badge) badge.textContent = `v${release.version}`;
+  if (subtitle) subtitle.textContent = release.subtitle;
+
+  list.textContent = '';
+  for (const item of release.items) {
+    const li = document.createElement('li');
+    li.className = 'whats-new-item';
+
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'whats-new-item-icon';
+    iconWrap.setAttribute('aria-hidden', 'true');
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('fill', 'currentColor');
+
+    const path = document.createElementNS(svgNS, 'path');
+    path.setAttribute('d', WHATS_NEW_ICON_PATHS[item.icon] || WHATS_NEW_ICON_PATHS.pulse);
+    svg.appendChild(path);
+    iconWrap.appendChild(svg);
+
+    const content = document.createElement('div');
+    content.className = 'whats-new-item-content';
+
+    const title = document.createElement('div');
+    title.className = 'whats-new-item-title';
+    title.textContent = item.title;
+
+    const desc = document.createElement('p');
+    desc.className = 'whats-new-item-desc';
+    desc.textContent = item.description;
+
+    content.appendChild(title);
+    content.appendChild(desc);
+    li.appendChild(iconWrap);
+    li.appendChild(content);
+    list.appendChild(li);
+  }
+}
+
 // --- DOM and Event Listeners Setup ---
 async function initApp() {
   try {
@@ -1169,26 +1246,24 @@ async function initApp() {
     const initialThumbSize = localStorage.getItem('collections_thumb_size_pref') || 'medium';
     updateThumbnailSizeUI(initialThumbSize);
 
-    // One-time announcement modal for the new adjustable thumbnail size feature
-    let featureNoticeDismissed = localStorage.getItem('feature-notice-thumb-size-dismissed') === 'true';
-    if (!featureNoticeDismissed && chrome.storage && chrome.storage.local) {
+    // Show What's New modal once per extension update
+    if (chrome.storage && chrome.storage.local) {
       try {
-        const storageNotice = await chrome.storage.local.get(['feature_notice_thumb_size_dismissed']);
-        if (storageNotice && storageNotice.feature_notice_thumb_size_dismissed) {
-          featureNoticeDismissed = true;
-          localStorage.setItem('feature-notice-thumb-size-dismissed', 'true');
+        const storageNotice = await chrome.storage.local.get(['whats_new_pending_version', 'whats_new_seen_version']);
+        if (
+          storageNotice.whats_new_pending_version === WHATS_NEW_RELEASE.version &&
+          storageNotice.whats_new_seen_version !== WHATS_NEW_RELEASE.version
+        ) {
+          const whatsNewModal = document.getElementById('whats-new-modal');
+          if (whatsNewModal) {
+            renderWhatsNewModal(WHATS_NEW_RELEASE);
+            setTimeout(() => {
+              whatsNewModal.classList.remove('hidden');
+            }, 400);
+          }
         }
       } catch (storageNoticeErr) {
-        // Ignore storage read error
-      }
-    }
-
-    if (!featureNoticeDismissed) {
-      const featureModal = document.getElementById('feature-announcement-modal');
-      if (featureModal) {
-        setTimeout(() => {
-          featureModal.classList.remove('hidden');
-        }, 400);
+        console.warn("Could not read What's New state from storage:", storageNoticeErr);
       }
     }
 
@@ -1404,9 +1479,9 @@ function setupEventListeners() {
         if (viewOptionsPopover && !viewOptionsPopover.classList.contains('hidden')) {
           viewOptionsPopover.classList.add('hidden');
         }
-        const featureModal = document.getElementById('feature-announcement-modal');
-        if (featureModal && !featureModal.classList.contains('hidden')) {
-          dismissFeatureAnnouncementModal();
+        const whatsNewModal = document.getElementById('whats-new-modal');
+        if (whatsNewModal && !whatsNewModal.classList.contains('hidden')) {
+          dismissWhatsNewModal();
         }
       }
     });
@@ -1496,24 +1571,26 @@ function setupEventListeners() {
     searchInput.addEventListener('input', handleSearch);
   }
 
-  // Feature Announcement Modal controls
-  const featureModal = document.getElementById('feature-announcement-modal');
-  const closeFeatureModalBtn = document.getElementById('close-feature-modal-btn');
-  const dismissFeatureModalBtn = document.getElementById('dismiss-feature-modal-btn');
+  // What's New Update Modal controls
+  const whatsNewModal = document.getElementById('whats-new-modal');
+  const closeWhatsNewModalBtn = document.getElementById('close-whats-new-modal-btn');
+  const dismissWhatsNewModalBtn = document.getElementById('dismiss-whats-new-modal-btn');
 
-  function dismissFeatureAnnouncementModal() {
-    if (featureModal) featureModal.classList.add('hidden');
-    localStorage.setItem('feature-notice-thumb-size-dismissed', 'true');
+  function dismissWhatsNewModal() {
+    if (whatsNewModal) whatsNewModal.classList.add('hidden');
     if (chrome.storage && chrome.storage.local) {
-      chrome.storage.local.set({ feature_notice_thumb_size_dismissed: true });
+      chrome.storage.local.set({
+        whats_new_seen_version: WHATS_NEW_RELEASE.version,
+        whats_new_pending_version: null
+      }).catch((err) => console.warn("Could not persist What's New dismissal:", err));
     }
   }
 
-  if (closeFeatureModalBtn) closeFeatureModalBtn.addEventListener('click', dismissFeatureAnnouncementModal);
-  if (dismissFeatureModalBtn) dismissFeatureModalBtn.addEventListener('click', dismissFeatureAnnouncementModal);
-  if (featureModal) {
-    featureModal.addEventListener('click', (e) => {
-      if (e.target === featureModal) dismissFeatureAnnouncementModal();
+  if (closeWhatsNewModalBtn) closeWhatsNewModalBtn.addEventListener('click', dismissWhatsNewModal);
+  if (dismissWhatsNewModalBtn) dismissWhatsNewModalBtn.addEventListener('click', dismissWhatsNewModal);
+  if (whatsNewModal) {
+    whatsNewModal.addEventListener('click', (e) => {
+      if (e.target === whatsNewModal) dismissWhatsNewModal();
     });
   }
 
