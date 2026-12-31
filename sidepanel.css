@@ -2923,9 +2923,23 @@ body {
           display: inline-flex;
           align-items: center;
           justify-content: center;
+          color: var(--text-tertiary);
 
           &:hover {
             background-color: var(--surface-hover);
+            color: var(--text-primary);
+          }
+        }
+
+        .edit-link-note-btn.has-note,
+        .change-item-theme-btn.has-theme {
+          background-color: var(--primary-light);
+          color: var(--primary-color);
+          border-color: transparent;
+
+          &:hover {
+            background-color: var(--primary-light);
+            color: var(--primary-hover);
           }
         }
       }

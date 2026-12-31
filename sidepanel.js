@@ -1135,7 +1135,7 @@ async function moveItemToCollection(itemId, targetCollectionId) {
 }
 
 const WHATS_NEW_RELEASE = {
-  version: '1.2.2',
+  version: '1.2.3',
   subtitle: 'Here is what improved since version 1.1.5:',
   items: [
     {
